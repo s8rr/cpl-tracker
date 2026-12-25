@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Codeforces homework checker</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f1f3fa;--orb1:#a9b8ff;--orb2:#9fe3e0;--orb3:#e2b8ff;--glass:rgba(255,255,255,.6);--glass-2:rgba(255,255,255,.75);--dock:rgba(235,238,250,.7);--line:rgba(20,24,50,.1);--text:#14172b;--muted:#5d6280;--accent2:#5b6cff;--send:#4a55e8;--shadow:0 18px 50px rgba(40,50,110,.12);--ok:#15803d;--late:#a16207;--bad:#c62f35;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0b0c;--orb1:#2b2f78;--orb2:#4a2c22;--orb3:#1d1d24;--glass:rgba(255,255,255,.04);--glass-2:rgba(255,255,255,.06);--dock:rgba(255,255,255,.025);--line:rgba(255,255,255,.09);--text:#e9e9eb;--muted:#8b8b93;--accent2:#7c7ff5;--send:#2a2a78;--shadow:0 24px 60px rgba(0,0,0,.55);--ok:#4ade80;--late:#facc15;--bad:#f87171;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:13px/1.45 Inter,system-ui,sans-serif;overflow-x:hidden}
+.orb{position:fixed;border-radius:50%;filter:blur(100px);opacity:.4;pointer-events:none;width:360px;height:360px}
+.o1{background:var(--orb1);top:-120px;left:-60px}.o2{background:var(--orb2);top:35%;right:-120px}.o3{background:var(--orb3);bottom:-140px;left:30%}
+main{position:relative;max-width:1040px;margin:0 auto;padding:48px 16px;min-height:100vh;display:flex;flex-direction:column;justify-content:center}
+header{text-align:center;margin-bottom:24px}
+h1{font-size:28px;margin:0 0 8px;letter-spacing:-.5px}
+header p{color:var(--muted);font-size:14px;margin:0}
+.glass{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);box-shadow:var(--shadow)}
+.composer{position:relative;z-index:2;border-radius:22px;padding:12px}
+.in{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+label{font-weight:500}
+.in label{padding:6px 10px;border-radius:12px}
+label:focus-within{background:var(--glass-2);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent2) 45%,transparent)}
+textarea,input{border:0;outline:0;background:transparent;color:var(--text);font:inherit}
+textarea{display:block;width:100%;height:120px;resize:vertical;margin-top:6px;font-size:14px}
+::placeholder{color:var(--muted)}
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
+.pill{display:flex;align-items:center;gap:8px;min-height:34px;padding:0 10px;border-radius:10px}
+button{width:32px;height:32px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:transparent;color:var(--muted);font:600 16px Inter,sans-serif}
+button:hover{background:var(--glass-2)}
+button:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+button:disabled{opacity:.5;cursor:wait}
+#clear{margin-left:auto}
+#go,#go:hover{background:var(--send);color:#fff;box-shadow:0 0 18px color-mix(in srgb,var(--accent2) 45%,transparent)}
+.dock{margin:-12px 26px 0;padding:20px 14px 8px;border:1px solid var(--line);border-top:0;border-radius:0 0 16px 16px;background:var(--dock);color:var(--muted);font-size:12px}
+.dock p{margin:0}
+.wrap{margin-top:16px;border-radius:18px;overflow-x:auto}
+.wrap:empty{display:none}
+table{width:100%;border-collapse:collapse}
+th,td{padding:9px 16px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line);font-size:12px}
+thead th,tr:first-child th{font-weight:500;font-size:11px;color:var(--muted)}
+tr:last-child>*{border-bottom:0}
+tr:hover{background:var(--glass-2)}
+td small{display:block;color:var(--muted);font-weight:400}
+a{color:inherit;text-decoration:none;font-weight:500}a:hover{text-decoration:underline}
+.ok,.late,.bad{font-weight:600}.ok{color:var(--ok)}.late{color:var(--late)}.bad{color:var(--bad)}
+.exp{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}.exp[hidden]{display:none}
+.exp button{width:auto;height:34px;border-radius:999px;padding:0 16px;font-size:12px;border:1px solid var(--line);color:var(--text);background:var(--glass)}
+#stamp{display:none}
+@media print{
+@page{size:landscape;margin:12mm}
+:root{--bg:#fff;--text:#000;--muted:#444;--line:#bbb;--ok:#15803d;--late:#a16207;--bad:#b91c1c;color-scheme:light}
+.orb,.composer,.dock,.exp,header p{display:none}
+main{display:block;min-height:0;padding:0;max-width:none}
+#stamp{display:block;margin-bottom:8px}
+.glass{background:none;box-shadow:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+.wrap{overflow:visible}
+th,td{white-space:normal;border:1px solid var(--line);padding:4px 6px}
+}
+</style>
+</head>
+<body>
+<div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+<main>
+<header><h1>Check Codeforces Homework</h1><p>Add your students and the assigned problems, then run the check.</p></header>
+<section class="glass composer">
+<div class="in">
+<label>Student usernames<textarea id="users" placeholder="One or many, e.g. tourist"></textarea></label>
+<label>Assigned problems<textarea id="probs" placeholder="Links or codes, e.g. 4A 71A"></textarea></label>
+</div>
+<div class="bar">
+<label class="pill">Deadline <input type="datetime-local" id="due"></label>
+<button id="clear" type="button" aria-label="Clear all" title="Clear all">✕</button>
+<button id="go" type="button" aria-label="Check students" title="Check students">↑</button>
+</div>
+</section>
+<div class="dock"><p id="msg" role="status">Ready</p></div>
+<div class="exp" id="exp" hidden><button type="button" id="xlsx">Download Excel</button><button type="button" id="pdf">Save as PDF</button></div>
+<p id="stamp"></p>
+<div class="glass wrap" id="out"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+for(const id of ['users','probs','due']){
+  try{$(id).value=localStorage.getItem('cf_'+id)||''}catch(e){}
+  $(id).oninput=()=>{try{localStorage.setItem('cf_'+id,$(id).value)}catch(e){}};
+}
+function parseProblem(s){
+  const m=s.match(/(?:problemset\/problem\/|contest\/|gym\/)(\d+)\/(?:problem\/)?([a-z]\d*)/i)
+    ||s.match(/^(\d+)[\/-]?([a-z]\d*)$/i);
+  if(!m)return null;
+  const id=+m[1],index=m[2].toUpperCase();
+  const url=`https://codeforces.com/${id>=100000?'gym':'contest'}/${id}/problem/${index}`;
+  return {key:id+index,url};
+}
+async function submissions(handle){
+  const r=await fetch('https://codeforces.com/api/user.status?handle='+encodeURIComponent(handle));
+  const d=await r.json();
+  if(d.status!=='OK')throw new Error(d.comment);
+  return d.result;
+}
+function cell(subs,key,due){
+  const mine=subs.filter(s=>s.problem.contestId+s.problem.index===key);
+  const ac=mine.filter(s=>s.verdict==='OK').map(s=>s.creationTimeSeconds);
+  if(ac.length){
+    const first=Math.min(...ac),late=first*1000>due;
+    return {done:!late,html:`<td class="${late?'late':'ok'}">${late?'Late':'Solved'}<small>${new Date(first*1000).toLocaleDateString()}</small></td>`};
+  }
+  return {done:false,html:mine.length
+    ?`<td class="bad">Tried, not solved<small>${mine.length} submission(s)</small></td>`
+    :'<td class="bad">Not tried</td>'};
+}
+let stamp='',day='';
+$('pdf').onclick=()=>window.print();
+$('xlsx').onclick=()=>{
+  if(!window.XLSX){$('msg').textContent='Excel export needs an internet connection. Reload and try again.';return}
+  const rows=[...$('out').querySelectorAll('tr')].map(tr=>[...tr.cells].map(c=>c.innerText.trim().replace(/\n+/g,' - ')));
+  const ws=XLSX.utils.aoa_to_sheet([...rows,[],[stamp]]);
+  ws['!cols']=rows[0].map((_,i)=>({wch:i?22:24}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Results');
+  XLSX.writeFile(wb,`homework-${day}.xlsx`);
+};
+$('clear').onclick=()=>{
+  $('exp').hidden=true;$('stamp').textContent='';
+  for(const id of ['users','probs','due']){$(id).value='';try{localStorage.removeItem('cf_'+id)}catch(e){}}
+  $('out').innerHTML='';$('msg').textContent='Ready';
+};
+$('go').onclick=async()=>{
+  const users=[...new Set($('users').value.split(/[\s,]+/).filter(Boolean))];
+  const lines=$('probs').value.split(/[\s,]+/).filter(Boolean);
+  const bad=lines.filter(l=>!parseProblem(l));
+  const probs=[...new Map(lines.map(parseProblem).filter(Boolean).map(p=>[p.key,p])).values()];
+  if(!users.length||!probs.length){$('msg').textContent='Add at least one username and one problem.';return}
+  if(bad.length){$('msg').textContent='Fix these problem entries: '+bad.join(', ');return}
+  const due=$('due').value?new Date($('due').value).getTime():Infinity;
+  $('go').disabled=$('clear').disabled=true;
+  $('exp').hidden=true;
+  let rows='';
+  const head='<table><tr><th>Student</th><th>On time</th>'+probs.map(p=>`<th><a href="${p.url}" target="_blank">${p.key}</a></th>`).join('')+'</tr>';
+  for(let i=0;i<users.length;i++){
+    $('msg').textContent=`Checking ${users[i]} (${i+1} of ${users.length})…`;
+    const name=`<th><a href="https://codeforces.com/submissions/${encodeURIComponent(users[i])}" target="_blank">${esc(users[i])}</a></th>`;
+    try{
+      const subs=await submissions(users[i]);
+      const cells=probs.map(p=>cell(subs,p.key,due));
+      rows+=`<tr>${name}<td>${cells.filter(c=>c.done).length}/${probs.length}</td>${cells.map(c=>c.html).join('')}</tr>`;
+    }catch(e){
+      rows+=`<tr>${name}<td class="bad" colspan="${probs.length+1}">Could not check: ${esc(e.message)}</td></tr>`;
+    }
+    $('out').innerHTML=head+rows+'</table>';
+    if(i<users.length-1)await sleep(2100);
+  }
+  const now=new Date();
+  day=now.toLocaleDateString('en-CA');
+  stamp='Checked: '+now.toLocaleString()+(due===Infinity?'':' | Deadline: '+new Date(due).toLocaleString());
+  $('stamp').textContent=stamp;$('exp').hidden=false;
+  $('msg').textContent='Done.';
+  $('go').disabled=$('clear').disabled=false;
+};
+</script>
+</body>
+</html>
