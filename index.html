@@ -58,6 +58,8 @@ main{display:block;min-height:0;padding:0;max-width:none}
 .wrap{overflow:visible}
 th,td{white-space:normal;border:1px solid var(--line);padding:4px 6px}
 }
+.warn{margin-top:16px;border-radius:18px;padding:12px 16px}.warn:empty{display:none}.warn h2{font-size:14px;margin:0 0 6px}.warn ul{margin:0;padding-left:18px}
+td.ok a,td.late a{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -78,6 +80,7 @@ th,td{white-space:normal;border:1px solid var(--line);padding:4px 6px}
 <div class="dock"><p id="msg" role="status">Ready</p></div>
 <div class="exp" id="exp" hidden><button type="button" id="xlsx">Download Excel</button><button type="button" id="pdf">Save as PDF</button></div>
 <p id="stamp"></p>
+<div class="glass warn" id="warn"></div>
 <div class="glass wrap" id="out"></div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -107,8 +110,10 @@ function cell(subs,key,due){
   const mine=subs.filter(s=>s.problem.contestId+s.problem.index===key);
   const ac=mine.filter(s=>s.verdict==='OK').map(s=>s.creationTimeSeconds);
   if(ac.length){
-    const first=Math.min(...ac),late=first*1000>due;
-    return {done:!late,html:`<td class="${late?'late':'ok'}">${late?'Late':'Solved'}<small>${new Date(first*1000).toLocaleDateString()}</small></td>`};
+    const sub=mine.filter(s=>s.verdict==='OK').sort((x,y)=>x.creationTimeSeconds-y.creationTimeSeconds)[0];
+    const first=sub.creationTimeSeconds,late=first*1000>due;
+    const url=`https://codeforces.com/${sub.contestId>=100000?'gym':'contest'}/${sub.contestId}/submission/${sub.id}`;
+    return {done:!late,key,sub,html:`<td class="${late?'late':'ok'}"><a href="${url}" target="_blank" rel="noopener" title="Open this submission">${late?'Late':'Solved'}</a><small>${new Date(first*1000).toLocaleString()}</small><small>${esc(sub.programmingLanguage)}</small></td>`};
   }
   return {done:false,html:mine.length
     ?`<td class="bad">Tried, not solved<small>${mine.length} submission(s)</small></td>`
@@ -119,17 +124,39 @@ $('pdf').onclick=()=>window.print();
 $('xlsx').onclick=()=>{
   if(!window.XLSX){$('msg').textContent='Excel export needs an internet connection. Reload and try again.';return}
   const rows=[...$('out').querySelectorAll('tr')].map(tr=>[...tr.cells].map(c=>c.innerText.trim().replace(/\n+/g,' - ')));
-  const ws=XLSX.utils.aoa_to_sheet([...rows,[],[stamp]]);
+  const ws=XLSX.utils.aoa_to_sheet([...rows,[],[stamp],[],...[...$('warn').querySelectorAll('h2,li,p')].map(e=>[e.textContent])]);
   ws['!cols']=rows[0].map((_,i)=>({wch:i?22:24}));
+  $('out').querySelectorAll('tr').forEach((tr,r)=>[...tr.cells].forEach((c,i)=>{
+    const a=c.querySelector('a'),x=ws[XLSX.utils.encode_cell({r,c:i})];
+    if(a&&x)x.l={Target:a.href};
+  }));
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,ws,'Results');
   XLSX.writeFile(wb,`homework-${day}.xlsx`);
 };
 $('clear').onclick=()=>{
-  $('exp').hidden=true;$('stamp').textContent='';
+  $('warn').innerHTML='';$('exp').hidden=true;$('stamp').textContent='';
   for(const id of ['users','probs','due']){$(id).value='';try{localStorage.removeItem('cf_'+id)}catch(e){}}
   $('out').innerHTML='';$('msg').textContent='Ready';
 };
+function warnings(solves){
+  const out=[];
+  // 1. one student, 3+ harder (rated 1200+ or unrated) problems accepted within 15 minutes
+  for(const {user,list} of solves){
+    const hard=list.filter(c=>(c.sub.problem.rating??1200)>=1200).sort((a,b)=>a.sub.creationTimeSeconds-b.sub.creationTimeSeconds);
+    for(let i=0;i+2<hard.length;i++){
+      let j=i;
+      while(j+1<hard.length&&hard[j+1].sub.creationTimeSeconds-hard[i].sub.creationTimeSeconds<=900)j++;
+      if(j-i>=2){out.push(`${user}: ${j-i+1} harder problems accepted within 15 minutes (${hard.slice(i,j+1).map(c=>c.key).join(', ')})`);break}
+    }
+  }
+  // 2. two students who repeatedly solve the same problems close together
+  for(let a=0;a<solves.length;a++)for(let b=a+1;b<solves.length;b++){
+    const close=solves[a].list.filter(x=>solves[b].list.some(y=>y.key===x.key&&Math.abs(x.sub.creationTimeSeconds-y.sub.creationTimeSeconds)<=600));
+    if(close.length>=2)out.push(`${solves[a].user} and ${solves[b].user}: solved ${close.map(c=>c.key).join(', ')} within 10 minutes of each other`);
+  }
+  return out;
+}
 $('go').onclick=async()=>{
   const users=[...new Set($('users').value.split(/[\s,]+/).filter(Boolean))];
   const lines=$('probs').value.split(/[\s,]+/).filter(Boolean);
@@ -141,6 +168,8 @@ $('go').onclick=async()=>{
   $('go').disabled=$('clear').disabled=true;
   $('exp').hidden=true;
   let rows='';
+  const solves=[];
+  $('warn').innerHTML='';
   const head='<table><tr><th>Student</th><th>On time</th>'+probs.map(p=>`<th><a href="${p.url}" target="_blank">${p.key}</a></th>`).join('')+'</tr>';
   for(let i=0;i<users.length;i++){
     $('msg').textContent=`Checking ${users[i]} (${i+1} of ${users.length})…`;
@@ -148,6 +177,7 @@ $('go').onclick=async()=>{
     try{
       const subs=await submissions(users[i]);
       const cells=probs.map(p=>cell(subs,p.key,due));
+      solves.push({user:users[i],list:cells.filter(c=>c.sub)});
       rows+=`<tr>${name}<td>${cells.filter(c=>c.done).length}/${probs.length}</td>${cells.map(c=>c.html).join('')}</tr>`;
     }catch(e){
       rows+=`<tr>${name}<td class="bad" colspan="${probs.length+1}">Could not check: ${esc(e.message)}</td></tr>`;
@@ -155,6 +185,8 @@ $('go').onclick=async()=>{
     $('out').innerHTML=head+rows+'</table>';
     if(i<users.length-1)await sleep(2100);
   }
+  const w=warnings(solves);
+  $('warn').innerHTML='<h2>Copy warnings</h2>'+(w.length?'<ul>'+w.map(t=>`<li>${esc(t)}</li>`).join('')+'</ul><p>These are only hints. Read the code and ask the student before deciding.</p>':'<p>No suspicious timing found.</p>');
   const now=new Date();
   day=now.toLocaleDateString('en-CA');
   stamp='Checked: '+now.toLocaleString()+(due===Infinity?'':' | Deadline: '+new Date(due).toLocaleString());
