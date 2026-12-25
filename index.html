@@ -60,18 +60,6 @@ th,td{white-space:normal;border:1px solid var(--line);padding:4px 6px}
 }
 .warn{margin-top:16px;border-radius:18px;padding:12px 16px}.warn:empty{display:none}.warn h2{font-size:14px;margin:0 0 6px}.warn ul{margin:0;padding-left:18px}
 td.ok a,td.late a{text-decoration:underline}
-/* full width, problems wrap instead of scrolling */
-main{max-width:none;padding:32px clamp(12px,2.5vw,40px)}
-.wrap{overflow:visible}
-table,tbody{display:block}
-tr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:8px;padding:14px;border-bottom:1px solid var(--line)}
-tr:last-child{border-bottom:0}
-tr:hover{background:none}
-th,td,tr:last-child>*{border:1px solid var(--line);border-radius:10px;padding:8px 10px;white-space:normal;overflow-wrap:anywhere;min-width:0}
-td[data-k]::before{content:attr(data-k);display:block;color:var(--muted);font-weight:500;font-size:11px}
-tr:first-child th:nth-child(-n+2){display:none}
-tbody th,td[colspan]{grid-column:1/-1}
-tbody tr:not(:first-child) th{border:0;padding:0;font-size:15px;color:var(--text)}
 </style>
 </head>
 <body>
@@ -190,7 +178,7 @@ $('go').onclick=async()=>{
       const subs=await submissions(users[i]);
       const cells=probs.map(p=>cell(subs,p.key,due));
       solves.push({user:users[i],list:cells.filter(c=>c.sub)});
-      rows+=`<tr>${name}<td data-k="On time">${cells.filter(c=>c.done).length}/${probs.length}</td>${cells.map((c,n)=>c.html.replace('<td',`<td data-k="${probs[n].key}"`)).join('')}</tr>`;
+      rows+=`<tr>${name}<td>${cells.filter(c=>c.done).length}/${probs.length}</td>${cells.map(c=>c.html).join('')}</tr>`;
     }catch(e){
       rows+=`<tr>${name}<td class="bad" colspan="${probs.length+1}">Could not check: ${esc(e.message)}</td></tr>`;
     }
